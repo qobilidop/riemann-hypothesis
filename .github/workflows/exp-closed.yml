@@ -2,12 +2,13 @@ name: exp closed
 
 # Throwaway experiment (not part of any pull request): how GitHub treats a `pull_request` workflow
 # when the pull request is merged because its head commit was pushed into the base branch.
-# This first version does not listen for `closed`, like build.yml before the change.
+# Second version: listens for `closed` and skips the build for it, like build.yml after the change.
 
 on:
   push:
     branches: ['exp/closed-base']
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     branches: ['exp/closed-base']
 
 permissions: {}
@@ -19,16 +20,29 @@ concurrency:
 jobs:
   build:
     name: slow build
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - run: |
-          echo "version=1 action=$ACTION sha=$GITHUB_SHA ref=$GITHUB_REF workflow_sha=$WSHA"
+          echo "version=2 action=$ACTION sha=$GITHUB_SHA ref=$GITHUB_REF workflow_sha=$WSHA"
           sleep 900
         env:
           ACTION: ${{ github.event.action }}
           WSHA: ${{ github.workflow_sha }}
+  report:
+    name: report
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "version=2 action=$ACTION merged=$MERGED sha=$GITHUB_SHA ref=$GITHUB_REF merge_commit_sha=$MCS workflow_sha=$WSHA workflow_ref=$GITHUB_WORKFLOW_REF head=$HEAD"
+        env:
+          ACTION: ${{ github.event.action }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          MCS: ${{ github.event.pull_request.merge_commit_sha }}
+          WSHA: ${{ github.workflow_sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
   probe:
     name: actions are on
     if: github.event_name == 'push'
