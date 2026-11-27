@@ -1,0 +1,38 @@
+name: exp closed
+
+# Throwaway experiment (not part of any pull request): how GitHub treats a `pull_request` workflow
+# when the pull request is merged because its head commit was pushed into the base branch.
+# This first version does not listen for `closed`, like build.yml before the change.
+
+on:
+  push:
+    branches: ['exp/closed-base']
+  pull_request:
+    branches: ['exp/closed-base']
+
+permissions: {}
+
+concurrency:
+  group: exp-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: slow build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          echo "version=1 action=$ACTION sha=$GITHUB_SHA ref=$GITHUB_REF workflow_sha=$WSHA"
+          sleep 900
+        env:
+          ACTION: ${{ github.event.action }}
+          WSHA: ${{ github.workflow_sha }}
+  probe:
+    name: actions are on
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "push seen at $GITHUB_SHA"
