@@ -6,8 +6,8 @@ scripts for a shared build cache. No file under `src`, and no `Challenge.lean`, 
 `lake-manifest.json` or `lean-toolchain`, is changed. The additions are `CACHE.md`, a note at the
 top of `README.md`, the marked lines in `lakefile.toml`, `Cache.lean`, `lake-cache-get.sh`,
 `ci-cache-get.py`, `ci-cache-stage.py`, `publish-ci-cache.py`, `ci-github.py`,
-`fetch-artifacts.py`, `tauceti-cache-get.py`, `cache-baseline.json`, `runner/` and `tests/` in
-`scripts`, and the workflows `.github/workflows/build.yml` and
+`fetch-artifacts.py`, `tauceti-cache-get.py`, `tauceti-sparse-checkout.py`, `cache-baseline.json`,
+`runner/` and `tests/` in `scripts`, and the workflows `.github/workflows/build.yml` and
 `.github/workflows/publish-ci-cache.yml`. The Tau Ceti dependency (below) adds one entry to
 `lake-manifest.json`. The scripts are copied or adapted from
 `scripts/` of the earlier `main` branch of https://github.com/leanprover-community/riemann-hypothesis
@@ -187,6 +187,13 @@ imports Tau Ceti, directly or not.
 If the new import is still uncommitted, run
 `LAKE_CACHE_DIR="$PWD/.lake/cache" python3 scripts/tauceti-cache-get.py` from the project root
 instead. This fetches the Tau Ceti modules imported by your working tree using the same cache directory.
+
+Tau Ceti has about 45,000 source files (640 MB), and `src` needs under 2,000 of them (24 MB). Left
+to itself, Lake checks out all of them. CI runs `scripts/tauceti-sparse-checkout.py` before its
+first `lake` command: it makes `.lake/packages/TauCeti` a sparse checkout of the pinned revision
+that holds everything outside the folder `TauCeti/` and the source of the modules that `src`
+needs. Lake leaves a repository that is already at the pinned revision as it is. The script does
+nothing if the directory exists, so it is for a fresh clone only.
 
 Tau Ceti is the one dependency from outside leanprover-community and leanprover. The
 challenge-files check trusts it by its exact address, `TRUSTED_REPOS` in
