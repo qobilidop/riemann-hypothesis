@@ -80,6 +80,20 @@ def tauceti_imports(path):
     return imports
 
 
+def fetch_sources(source, files):
+    """Check out these files of Tau Ceti. CI's checkout starts without the folder `TauCeti/` (see
+    build.yml), and Git has not fetched their contents. One request fetches them all; left to
+    itself, `git checkout` asks for them one by one."""
+    git = ["git", "-C", str(source)]
+    index = subprocess.run([*git, "ls-files", "-s", *files], capture_output=True, text=True).stdout
+    # No negotiation, as when Git fetches a missing file itself: the server would take the files
+    # to be here already, because the commit they belong to is.
+    subprocess.run([*git, "-c", "fetch.negotiationAlgorithm=noop", "fetch", "-q", "--no-tags",
+                    "--no-write-fetch-head", "--filter=blob:none", "--stdin", "origin"],
+                   input="".join(line.split()[1] + "\n" for line in index.splitlines()), text=True)
+    subprocess.run([*git, "checkout", "-q", "--ignore-skip-worktree-bits", "--", *files])
+
+
 def imported_modules():
     """The Tau Ceti modules imported under `src`, closed under Tau Ceti's own imports (public,
     private and `meta` alike)."""
@@ -90,14 +104,18 @@ def imported_modules():
     source = ROOT / ".lake" / "packages" / "TauCeti"
     modules = set()
     while pending:
-        module = pending.pop()
-        if module in modules:
-            continue
-        modules.add(module)
-        path = source.joinpath(*module.split(".")).with_suffix(".lean")
-        if not path.is_file():
-            raise ValueError(f"{module} is imported but {path} is missing")
-        pending |= tauceti_imports(path) - modules
+        modules |= pending
+        paths = {module: source.joinpath(*module.split(".")).with_suffix(".lean")
+                 for module in pending}
+        missing = [module.replace(".", "/") + ".lean"
+                   for module, path in paths.items() if not path.is_file()]
+        if missing:
+            fetch_sources(source, missing)
+        pending = set()
+        for module, path in paths.items():
+            if not path.is_file():
+                raise ValueError(f"{module} is imported but {path} is missing")
+            pending |= tauceti_imports(path) - modules
     say(f"{direct} Tau Ceti module(s) imported under src, {len(modules)} with their imports")
     return sorted(modules)
 
