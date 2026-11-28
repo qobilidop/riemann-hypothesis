@@ -61,7 +61,7 @@ jobs:
     # fromJSON with '"ubuntu-latest"' sends them back to GitHub-hosted runners.) Other pull
     # requests run on the rh-pr-trusted runners, except those whose head branch starts with
     # batch/, which run on the rh-big runner with every other event.
-    runs-on: ${{ github.event_name != 'pull_request' && fromJSON('["self-hosted", "rh-big"]') || github.event.pull_request.head.repo.full_name != github.repository && fromJSON('["self-hosted", "rh-pr-fork"]') || startsWith(github.event.pull_request.head.ref, 'batch/') && fromJSON('["self-hosted", "rh-big"]') || fromJSON('["self-hosted", "rh-pr-trusted"]') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 360
     env:
       # Pull requests upload nothing, whichever runner they build on.
